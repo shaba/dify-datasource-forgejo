@@ -1,6 +1,6 @@
 [project]
 name = "dify-datasource-forgejo"
-version = "0.0.3"
+version = "0.0.4"
 description = "Ingest Forgejo and Gitea repositories, issues, pull requests and READMEs into a Knowledge base"
 readme = "README.md"
 requires-python = ">=3.12"

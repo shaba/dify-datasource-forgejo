@@ -66,6 +66,24 @@ parameters:
     description:
       en_US: Skip files larger than this many kilobytes. 0 = no limit.
     form: form
+  - name: exclude_source
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Exclude Code
+    description:
+      en_US: Do NOT Ingest code of repository (repository mode).
+    form: form
+  - name: include_wiki
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Include Wiki
+    description:
+      en_US: Ingest wiki of the repository (repository mode).
+    form: form
   - name: include_issues
     type: boolean
     required: false
@@ -73,7 +91,7 @@ parameters:
     label:
       en_US: Include issues
     description:
-      en_US: Also ingest issues of the repository (repository mode).
+      en_US: Ingest issues of the repository (repository mode).
     form: form
   - name: include_pulls
     type: boolean
@@ -82,7 +100,7 @@ parameters:
     label:
       en_US: Include pull requests
     description:
-      en_US: Also ingest pull requests of the repository (repository mode).
+      en_US: Ingest pull requests of the repository (repository mode).
     form: form
 output_schema:
   type: object

@@ -12,6 +12,7 @@ from .content import (
     render_issue,
     render_pull,
     render_repo,
+    render_wiki,
 )
 from .errors import ApiError, ForgejoError, NotFound, redact_credentials
 from .http import Fetch, default_fetch, request
@@ -38,6 +39,7 @@ from .repos import (
     get_repo,
     get_tree,
     get_version,
+    get_wiki_page,
     list_tree_blobs,
     list_user_repos,
 )
@@ -63,6 +65,7 @@ __all__ = [
     "get_repo",
     "get_tree",
     "get_version",
+    "get_wiki_page",
     "list_issues",
     "list_pulls",
     "list_tree_blobs",
@@ -74,6 +77,7 @@ __all__ = [
     "render_issue",
     "render_pull",
     "render_repo",
+    "render_wiki",
     "request",
     "validate",
 ]

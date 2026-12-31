@@ -28,6 +28,7 @@ from .repos import (
     get_repo,
     list_tree_blobs,
     list_user_repos,
+    list_wiki_pages,
 )
 
 # Default file extensions ingested in repository file mode (see
@@ -115,7 +116,7 @@ def parse_page_id(page_id: str) -> ParsedPageId:
     if ":" not in page_id:
         raise ForgejoError(f"Malformed page_id: {page_id!r}")
     kind, rest = page_id.split(":", 1)
-    if kind not in {"repo", "file", "issue", "pr"}:
+    if kind not in {"repo", "file", "issue", "pr", "wiki"}:
         raise ForgejoError(f"Unsupported page type: {page_id!r}")
     if kind == "repo":
         repo_part, ref = _peel_ref(rest)
@@ -208,6 +209,33 @@ def build_pages(base_url: str, *, token: str | None, cap: PageCap | None = None,
                                  token=token, fetch=fetch, timeout=timeout))
     return pages
 
+def _wiki_pages(base_url: str, owner: str, name: str, full: str, cap: PageCap, *,
+                 token: str | None, fetch: Fetch, timeout: int) -> list[dict[str, Any]]:
+    """``issue:`` pages for one repo. ``NotFound`` -> none; auth/5xx propagate."""
+    try:
+        wikis = list_wiki_pages(base_url, owner, name,
+                             token=token,
+                             fetch=fetch, timeout=timeout)
+    except NotFound:
+        return []
+    out: list[dict[str, Any]] = []
+    for wiki in wikis:
+    
+        out.append({
+            "page_id": f"wiki:{full}:{wiki["title"]}",
+            "page_name": f"{wiki["title"]}",
+            "type": "wiki",
+            "last_edited_time": str(wiki["last_commit"]["sha"]),
+            "url": wiki["html_url"],
+            "metadata": {
+                "repository": full,
+                "author": wiki["last_commit"]["author"]["name"],
+            },
+        })
+    return out
+
+
+
 
 def _issue_pages(base_url: str, owner: str, name: str, full: str, cap: PageCap, *,
                  token: str | None, fetch: Fetch, timeout: int) -> list[dict[str, Any]]:
@@ -272,6 +300,8 @@ def _pull_pages(base_url: str, owner: str, name: str, full: str, cap: PageCap, *
 def build_repo_file_pages(base_url: str, owner: str, repo: str, *,
                           extensions: frozenset[str], ref: str | None = None,
                           path_prefix: str = "", max_file_bytes: int | None = None,
+                          include_source: bool = True,
+                          include_wiki: bool = False,
                           include_issues: bool = False, include_pulls: bool = False,
                           cap: PageCap | None = None, token: str | None = None,
                           fetch: Fetch = default_fetch, timeout: int = 30) -> list[dict[str, Any]]:
@@ -297,33 +327,37 @@ def build_repo_file_pages(base_url: str, owner: str, repo: str, *,
     effective_ref = explicit_ref or str(info.get("default_branch") or "").strip() or "HEAD"
     repo_ref = f"{full}@{explicit_ref}" if explicit_ref else full
     prefix = (path_prefix or "").strip().strip("/")
-
-    blobs = list_tree_blobs(base_url, owner, repo, effective_ref, token=token,
-                            fetch=fetch, timeout=timeout)
+                          
     pages: list[dict[str, Any]] = []
-    for entry in blobs:
-        path = str(entry.get("path") or "")
-        if not path or not _matches_extension(path, extensions):
-            continue
-        if prefix and not (path == prefix or path.startswith(prefix + "/")):
-            continue
-        size = entry.get("size")
-        if max_file_bytes is not None and isinstance(size, int) and size > max_file_bytes:
-            continue
-        pages.append({
-            "page_id": f"file:{repo_ref}:{path}",
-            "page_name": path,
-            "type": "file",
-            "last_edited_time": str(entry.get("sha") or ""),
-            "url": "",
-            "metadata": {
-                "repository": full,
-                "file_path": path,
-                "ref": effective_ref,
-                "blob_sha": str(entry.get("sha") or ""),
-            },
-        })
+    if include_source:
+        blobs = list_tree_blobs(base_url, owner, repo, effective_ref, token=token,
+                            fetch=fetch, timeout=timeout)
+        for entry in blobs:
+            path = str(entry.get("path") or "")
+            if not path or not _matches_extension(path, extensions):
+                continue
+            if prefix and not (path == prefix or path.startswith(prefix + "/")):
+                continue
+            size = entry.get("size")
+            if max_file_bytes is not None and isinstance(size, int) and size > max_file_bytes:
+                continue
+            pages.append({
+                "page_id": f"file:{repo_ref}:{path}",
+                "page_name": path,
+                "type": "file",
+                "last_edited_time": str(entry.get("sha") or ""),
+                "url": "",
+                "metadata": {
+                    "repository": full,
+                    "file_path": path,
+                    "ref": effective_ref,
+                    "blob_sha": str(entry.get("sha") or ""),
+                },
+            })
 
+    if include_wiki:
+        pages.extend(_wiki_pages(base_url, owner, name, full, cap,
+                                  token=token, fetch=fetch, timeout=timeout))
     if include_issues:
         pages.extend(_issue_pages(base_url, owner, name, full, cap,
                                   token=token, fetch=fetch, timeout=timeout))

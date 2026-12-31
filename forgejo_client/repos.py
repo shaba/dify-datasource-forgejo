@@ -92,7 +92,6 @@ def get_tree(base_url: str, owner: str, repo: str, ref: str, *,
         token=token, fetch=fetch, timeout=timeout,
     )
 
-
 def list_tree_blobs(base_url: str, owner: str, repo: str, ref: str, *,
                     token: str | None = None, fetch: Fetch = default_fetch,
                     timeout: int = 30, per_page: int = 1000,
@@ -123,6 +122,29 @@ def list_tree_blobs(base_url: str, owner: str, repo: str, ref: str, *,
         page += 1
     return blobs
 
+def list_wiki_pages(base_url: str, owner: str, repo: str, *,
+             page: int = 1, per_page: int = 1000,
+             token: str | None = None, fetch: Fetch = default_fetch,
+             timeout: int = 30) -> Any:
+    """Wiki pages listing
+    """
+    return request(
+        base_url, "GET",
+        f"repos/{seg(owner)}/{seg(repo)}/wiki/pages",
+        params={"page": page, "per_page": per_page},
+        token=token, fetch=fetch, timeout=timeout,
+    )
+               
+def get_wiki_page(base_url: str, owner: str, repo: str, page_title: str,
+                 token: str | None = None, fetch: Fetch = default_fetch,
+                 timeout: int = 30) -> Any:
+    """Wiki page content
+    """  
+    return request(
+        base_url, "GET",
+        f"repos/{seg(owner)}/{seg(repo)}/wiki/page/{page_title}",
+        token=token, fetch=fetch, timeout=timeout,
+    )
 
 def find_readme_entry(listing: Any) -> dict[str, Any] | None:
     """Pick a README entry from a repo-root directory listing, or None."""
@@ -152,4 +174,19 @@ def decode_file_content(entry: dict[str, Any]) -> str | None:
             return base64.b64decode(content).decode("utf-8", "replace")
         except Exception:  # noqa: BLE001
             return None
+    return None
+
+def decode_wiki_content(entry: dict[str, Any]) -> str | None:
+    """Decode a base64 ``content_base64`` field from a contents file entry.
+
+    Returns ``None`` when the entry carries no decodable content (binary/large
+    files come without a ``content`` field, so the caller can fall back to the
+    download URL). A genuinely *empty* wiki has ``content_base64 == ""`` (a present but
+    empty field), which decodes to ``""`` — distinct from absent content.
+    """
+    content = entry.get("content_base64")
+    try: 
+        return base64.b64decode(content).decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return None
     return None

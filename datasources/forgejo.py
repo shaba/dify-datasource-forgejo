@@ -21,6 +21,7 @@ from forgejo_client import (
     get_issue_comments,
     get_pull,
     get_repo,
+    get_wiki_page,
     parse_extensions,
     parse_page_id,
     redact_credentials,
@@ -28,6 +29,7 @@ from forgejo_client import (
     render_issue,
     render_pull,
     render_repo,
+    render_wiki,
 )
 
 
@@ -110,6 +112,8 @@ class ForgejoDataSource(OnlineDocumentDatasource):
                     ref=str(params.get("ref") or "").strip() or None,
                     path_prefix=str(params.get("path_prefix") or "").strip(),
                     max_file_bytes=max_bytes,
+                    include_source=not _as_bool(datasource_parameters.get("exclude_source", False)),
+                    include_wiki=_as_bool(params.get("include_wiki")),
                     include_issues=_as_bool(params.get("include_issues")),
                     include_pulls=_as_bool(params.get("include_pulls")),
                     token=token,
@@ -148,6 +152,10 @@ class ForgejoDataSource(OnlineDocumentDatasource):
                                                      parsed.repo, parsed.extra, full_name,
                                                      parsed.ref)
                 page_type = "file"
+            elif parsed.kind == "wiki":
+                content, title = self._wiki_content(base_url, token, parsed.owner,
+                                                     parsed.repo, parsed.extra, full_name)
+                page_type = "wiki"
             elif parsed.kind == "issue":
                 content, title = self._issue_content(base_url, token, parsed.owner,
                                                       parsed.repo, parsed.extra, full_name)
@@ -193,7 +201,7 @@ class ForgejoDataSource(OnlineDocumentDatasource):
             "Can only get content for files, not directories.")
         return (render_file(entry, full_name=full_name, file_path=file_path),
                 entry.get("name") or file_path)
-
+        
     def _issue_content(self, base_url, token, owner, repo, number, full_name):
         issue = get_issue(base_url, owner, repo, int(number), token=token)
         try:
@@ -212,3 +220,9 @@ class ForgejoDataSource(OnlineDocumentDatasource):
             comments = []
         title = f"PR #{pull.get('number')}: {pull.get('title') or ''}"
         return render_pull(pull, comments, full_name=full_name), title
+    
+    def _wiki_content(self, base_url, token, owner, repo, page_title, full_name):
+        entry = get_wiki_page(base_url, owner, repo, page_title, token=token)
+        
+        return (render_wiki(entry, full_name=full_name),
+                entry.get("title"))
